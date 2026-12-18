@@ -186,7 +186,8 @@ review 是软闸门: 跳过某次 review 直接往下走需要人明确说 "跳�
 **六个命令里只有 review 能并行**. 三次 review 的车道之间本来就互斥, 可以一个车道派一个 agent
 并行审再合成一份 (怎么做见 `review-cr` 的 `## 并行审`). 用不用并行、用哪些模型**在 `/create-cr`
 立 CR 时问用户一次**, 答案写进工作目录的 `.parallel` (`yes` / `no`) 与 `.reviewers` (阵容, 一行一个
-`<工具>:<模型>:<思考等级>`), `sdd.py status` 会显示; 三次 review 都读它们, 不重问 -- 三次 review
+`<工具>:<模型>:<思考等级>`, 或 `claude-subagent:<模型>` 表示由本会话的 Claude 子代理担任; 阵容按车道轮流分,
+一条车道一个审查员), `sdd.py status` 会显示; 三次 review 都读它们, 不重问 -- 三次 review
 横跨好几天好几个会话, 每次问就是每次打断. 阵容里的模型每次起窗口前现查, 失效的自动替补并记进 review.
 环境不支持 (没 tmux, 或 agent-crew 的 `crew-models.py tools --default` 一个工具都列不出) 就不问也不写,
 读不到即串行. 有哪些工具、默认用哪几个由 agent-crew 决定 (`scripts/tools/` 下一个工具一个适配文件,
