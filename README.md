@@ -1,7 +1,8 @@
-# sdd skills: 需求 / 变更 / 实施 / review 工作流
+# sdd: 需求 / 变更 / 实施 / review / 交付工作流
 
-九个 skill, 一个底座 (`sdd`) 加八个命令. 只有 `implement-cr` 与含它的 `auto-cr` 会改项目代码, 其余都只读代码. 只用 SKILL.md 的 `name` / `description`, 脚本只依赖
-Python 3 标准库, Claude Code / Codex / pi 都能用.
+十二个 skill: 九个 sdd 工作流 skill (一个底座 `sdd` 加八个命令) + 三个全局 git 交付 skill (`sync-main` / `ship-pr` / `release-ops`). 只有 `implement-cr` 与含它的 `auto-cr` 会改项目代码, 其余 sdd 命令只读代码. 只用 SKILL.md 的 `name` / `description`, 脚本只依赖 Python 3 标准库, Claude Code / Codex / agy / pi 都能用.
+
+## SDD 工作流 (项目级安装)
 
 | skill | 做什么 | 产出 | 改代码? |
 |---|---|---|---|
@@ -12,29 +13,35 @@ Python 3 标准库, Claude Code / Codex / pi 都能用.
 | `spec` | 写实施 spec: 侦察 (file:line) -> 改动总览 / 分步 / 测试 / 上线 | `work/CR-NNN-*/spec.md` | 否 |
 | `implement-cr` | 做下一件事: 处理发现 / TDD 分步实施 / 落实 REQ | 提交, REQ 更新 | **是** |
 | `review-cr` | 三次 review: docs / spec / impl, 及复核; `distill` 模式把教训提炼进错题本并清理工作目录 | `reviews/0N-<stage>.md`, `lessons.md` | 否 |
-| `auto-cr` | 无人值守推进一个已立的 CR 到落实前: review 派给 tmux 里的 crew 工具 (codex / pi / zcode 等) 并行审, 业务歧义记成 OQ 往下走 | 提交, reviews, REQ 第 10 节的 OQ | **是** |
+| `auto-cr` | 无人值守推进一个已立的 CR 到落实前: review 派给 tmux 里的 crew 工具 (codex / pi / zcode / agy 等) 或子代理并行审, 业务歧义记成 OQ 往下走 | 提交, reviews, REQ 第 10 节的 OQ | **是** |
 | `runbook` | 按环境、按批次写上线手册并执行: `pre` 收集上线文件写手册, `run` 逐步执行并记录, `auto` 先 pre 再 run | `release/runbook/<环境>/<批次>/{runbook.md, log.md, sql/, scripts/}` | 否 (会动环境, 写操作先问) |
+
+## Git 交付三件套 (全局级安装)
+
+与 `sdd` 的 `release/<批次>/CR-*.md` 上线产物直接衔接, 也可在任何非 sdd 仓库独立使用:
+
+| skill | 做什么 |
+|---|---|
+| `sync-main` | 按仓库自身习惯 (merge 或 rebase) 将最新默认分支合入当前特性分支, 冲突即停 |
+| `ship-pr` | 同步主干、推送、按项目模板开 PR (把 `release/<批次>/CR-*.md` 翻成英文贴进正文), 可选盯 CI 绿后合并 |
+| `release-ops` | 从上次稳定 tag 之后合并的所有 PR 汇总上线运维步骤, 并对 diff 做反向核对查漏 |
 
 ## 安装
 
-作为 ai-kit 插件 (Claude Code / Codex):
-
-```
-/plugin marketplace add fingergohappy/ai-kit
-/plugin install sdd@ai-kit
-```
-
-装好后命令带插件前缀: `/sdd:sdd` `/sdd:draft` `/sdd:req` `/sdd:create-cr` `/sdd:implement-cr` `/sdd:review-cr` `/sdd:auto-cr` `/sdd:runbook`
-(Codex 为 `$sdd` 等). 参数写在命令后面 (`/sdd:review-cr CR-005 docs`).
-
-pi 或不走插件系统的工具: 用软链接装进项目:
-
 ```bash
-./install.sh /path/to/project          # 软链接到 .claude/skills .agents/skills .pi/skills (命令无前缀: /draft)
-./install.sh --copy /path/to/project   # 拷贝 (要随仓库提交时)
+# 1. 项目级安装 9 个 sdd skill (软链接到 .claude/skills, .agents/skills, .pi/skills)
+./install.sh /path/to/project
+./install.sh --copy /path/to/project                          # 拷贝 (要随仓库提交时)
+./install.sh --dirs ".claude/skills .agents/skills" /path     # 指定目标子目录
+
+# 2. 全局安装 3 个 git 交付 skill (自动检测 ~/.claude, ~/.codex, ~/.gemini/config, ~/.pi/agent)
+./install.sh --git
+
+# 3. 如需把 9 个 sdd skill 也装到某个工具的全局目录 (例: pi)
+./install.sh --global-sdd ~/.pi/agent/skills
 ```
 
-首次使用: `python3 skills/sdd/scripts/sdd.py init --root /path/to/project/docs/sdd` (只建目录与 INDEX).
+首次在项目中使用: `python3 skills/sdd/scripts/sdd.py init --root /path/to/project/docs/sdd` (只建目录与 INDEX).
 
 ## 团队模式
 
@@ -42,7 +49,7 @@ pi 或不走插件系统的工具: 用软链接装进项目:
 每人 `git config --global sdd.author <名字>`. 编号带名字 (`CR-alice-001`, `AC-bob-3`) 互不相撞; CR 头部记受影响条目的原文指纹,
 别人先改了同一条会被 `status` / `validate` 报出、落实前拦下; 成员的上线文件进入库的 `release-inbox/`, 上线负责人并入本机的
 `release/`. 没有这个文件就是个人模式, 行为不变. 详见 `skills/sdd/references/conventions.md` "团队模式", 演示脚本
-`docs/design/sdd-team-demo.sh` (仓库根).
+`docs/sdd-team-demo.sh`.
 
 ## 文档头部
 
@@ -89,9 +96,9 @@ docs/sdd/
 ```
 /draft -> /req -> /create-cr -> /review-cr docs -> /spec -> /review-cr spec
        -> /implement-cr (TDD 实施, 整段一个提交) -> /review-cr impl -> /implement-cr (落实, CR fixed)
-       -> /review-cr distill (提炼教训进 lessons.md, 清理工作目录)
+       -> /ship-pr -> /review-cr distill (提炼教训进 lessons.md, 清理工作目录)
 
-上线: /runbook pre <环境> <批次> (写手册) -> /runbook run <环境> <批次> (逐步执行, 记 log)
+上线: /release-ops / /runbook pre <环境> <批次> (写手册) -> /runbook run <环境> <批次> (逐步执行, 记 log)
 ```
 
 `sdd.py status CR-NNN` 出八关进度表 (走到哪 / 卡在哪 / 还剩什么) 加下一步命令, 每关的判据是
@@ -101,26 +108,29 @@ docs/sdd/
 ## 目录
 
 ```
-plugins/sdd/
-├── .claude-plugin/ .codex-plugin/   插件清单
-├── install.sh                      软链接安装 (pi 等)
+sdd/
+├── install.sh                         项目级 / 全局软链接安装脚本
+├── docs/sdd-team-demo.sh              团队模式端到端演示脚本
 ├── skills/sdd/
 │   ├── SKILL.md
 │   ├── scripts/sdd.py                 init / status / new-* / validate / index / lessons / prune
-│   ├── assets/templates/              req cr cr-new spec review draft lessons seed runbook log (注释 = 写法)
-│   └── references/                    conventions (唯一约定来源) writing-guide review-lanes tdd openspec-borrowings
+│   ├── scripts/test_sdd.py            单元测试
+│   ├── assets/templates/              req cr cr-new spec review draft lessons seed runbook log
+│   └── references/                    conventions writing-guide review-lanes tdd openspec-borrowings
 ├── skills/draft/SKILL.md
 ├── skills/req/SKILL.md
 ├── skills/create-cr/SKILL.md
 ├── skills/spec/SKILL.md
 ├── skills/implement-cr/SKILL.md
 ├── skills/review-cr/SKILL.md
-├── skills/auto-cr/SKILL.md     无人值守编排 (tmux-dispatch + agent-crew)
-└── skills/runbook/SKILL.md     按环境、按批次的上线手册与执行记录
-                             (每个 skill 另有 agents/openai.yaml)
+├── skills/auto-cr/SKILL.md            无人值守编排 (tmux-dispatch + agent-crew / claude-subagent)
+├── skills/runbook/SKILL.md            按环境、按批次的上线手册与执行记录
+├── skills/sync-main/SKILL.md          同步主干
+├── skills/ship-pr/SKILL.md            同步、推送、按模板开 PR 并可选合并
+└── skills/release-ops/SKILL.md        发版运维清单汇总与 diff 反向核对
 ```
 
-`auto-cr` 的并行 review 依赖 ai-kit 的 `tmux` 插件 (`tmux-dispatch` 送 brief, `agent-crew` 起窗口)
-与 agent-crew 的默认工具 (`crew-models.py tools --default`) 至少一个在 PATH 上. 缺任何一样它降级成串行自审, 流程照走, 不会中止.
+`auto-cr` 的并行 review 依赖 [agent-tmux](../agent-tmux) (`tmux-dispatch` 送 brief, `agent-crew` 起窗口)
+与 agent-crew 的默认工具 (`crew-models.py tools --default`) 至少一个在 PATH 上 (也可配置 `claude-subagent`). 缺任何一样它降级成串行自审, 流程照走, 不会中止.
 
-从 OpenSpec 借了什么、没借什么: `sdd/references/openspec-borrowings.md`.
+从 OpenSpec 借了什么、没借什么: `skills/sdd/references/openspec-borrowings.md`.

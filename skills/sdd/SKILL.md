@@ -107,6 +107,6 @@ review: to fix -> fixing -> fixed
 ## 跨工具
 
 本 skill 与各命令只用 SKILL.md 的 `name` / `description` 两个字段, 不依赖任何工具专属
-变量; 作为 ai-kit 插件时 Claude Code 里是 `/sdd:sdd` `/sdd:draft` 等, 软链接安装时无前缀 (`/sdd`), Codex 里是 `$sdd`, pi 按其 skill 调用方式. 命令后面的
+变量; Claude Code 里是 `/sdd` `/draft` 等, Codex 里是 `$sdd`, pi 按其 skill 调用方式. 命令后面的
 参数 (如 `CR-005`, `docs`) 从用户消息里取; 没给就按各命令 SKILL.md 里的规则推断或询问.
-安装: `/plugin install sdd@ai-kit`; 或 `install.sh` 把九个目录链接进 `.claude/skills/`, `.agents/skills/`, `.pi/skills/`.
+安装: 用仓库根目录的 `./install.sh` 把九个目录链接 (或 `--copy` 拷贝) 进 `.claude/skills/`, `.agents/skills/`, `.pi/skills/`.

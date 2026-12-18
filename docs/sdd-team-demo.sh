@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # sdd 团队模式演示: 一个共享远端, alice (上线负责人) 与 bob 两份克隆, 走一遍
 # 编号 / 条目号 / 条目被别人改了 / 上线文件收件箱. 全在临时目录里, 不碰任何真仓库.
-#   用法: docs/design/sdd-team-demo.sh [工作目录]
+#   用法: docs/sdd-team-demo.sh [工作目录]
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-SDD="$HERE/../../plugins/sdd/skills/sdd/scripts/sdd.py"
+SDD="$HERE/../skills/sdd/scripts/sdd.py"
 W="${1:-$(mktemp -d)}"
 rm -rf "$W" && mkdir -p "$W" && cd "$W"
 export GIT_AUTHOR_NAME=demo GIT_AUTHOR_EMAIL=demo@example.invalid
