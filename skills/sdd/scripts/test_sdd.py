@@ -288,6 +288,143 @@ class Team(unittest.TestCase):
         self.assertEqual(run(self.bob, "lessons", "--next-id", check=True).stdout.strip(), "L-bob-1")
 
 
+REVIEW_HEAD = "| 编号 | 级别 | 车道 | 位置 | 发现 | 最小修复 | 处置 | 复核 |\n|---|---|---|---|---|---|---|---|\n"
+SPEC_HEAD = "## 4. 分步\n\n| 步 | 内容 | 合并即生效? | 落点 |\n|---|---|---|---|\n| 1 | x | 是 | %s |\n\n## 5. 测试\n\n"
+
+
+class Flow(unittest.TestCase):
+    """status 由 review 的复核列与 spec §5 的红记录推下一步."""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        write(os.path.join(self.d, "req", "REQ-001-payout.md"), REQ)
+        run(self.d, "init", check=True)
+        run(self.d, "new-cr", "a", check=True)
+        self.work = os.path.join(self.d, "work", "CR-001-a")
+        self.review("docs", "fixed")
+        self.review("spec", "fixed")
+        self.spec("- **T1** [严] (AC-1): x. 红: a.go:3: got 1 want 2\n")
+
+    def tearDown(self):
+        shutil.rmtree(self.d)
+
+    def review(self, stage, status, *rows, head=REVIEW_HEAD):
+        body = "".join("| %s |\n" % " | ".join(r) for r in rows)
+        write(os.path.join(self.work, "reviews", sdd.STAGE_FILE[stage]),
+              "---\ncr: CR-001\nstage: %s\nstatus: %s\n---\n\n%s%s" % (stage, status, head, body))
+
+    def spec(self, tests, done="abc1234"):
+        write(os.path.join(self.work, "spec.md"), "---\ncr: CR-001\n---\n\n" + SPEC_HEAD % done + tests)
+
+    def step(self):
+        st = sdd.cr_state(self.d, sdd.find_cr(self.d, "CR-001"))
+        act, why = sdd.next_step(st)
+        cur = [name for _, name, state, _ in sdd.checklist(st) if state == "cur"]
+        return act, why, cur[0]
+
+    def row(self, fid, level, disp, recheck="", text="发现"):
+        return (fid, level, "E", "a.go:1", text, "改", disp, recheck)
+
+    def test_who_rechecks(self):
+        cases = [
+            ("P0", "修复 abc (仅测试)", "发回"),
+            ("P1", "修复 abc", "发回"),
+            ("P1", "不采纳: 理由 (仅测试)", "发回"),
+            ("P1", "接受风险: 理由", "发回"),
+            ("P1", "修复 abc (仅测试): 加例", "自核"),
+            ("P1", "修复 abc (仅注释)", "自核"),
+            ("P1", "修复 (仅文档)", "自核"),
+            ("P2", "修复 abc", "自核"),
+            ("P2", "不采纳: 理由", "自核"),
+        ]
+        for level, disp, who in cases:
+            with self.subTest(level=level, disp=disp):
+                self.review("impl", "fixing", self.row("I-1", level, disp))
+                act, _, cur = self.step()
+                self.assertEqual(act, "/implement-cr CR-001" if who == "自核" else "/review-cr CR-001 impl")
+                self.assertEqual(cur, "impl审")
+
+    def test_document_stages_send_document_fixes_back(self):
+        self.review("docs", "fixing", self.row("D-1", "P1", "修复 (仅文档)"))
+        self.assertEqual(self.step()[0], "/review-cr CR-001 docs")
+        self.review("docs", "fixing", self.row("D-1", "P2", "修复 (CR 第 2 节)"))
+        self.assertEqual(self.step()[0], "/implement-cr CR-001")
+
+    def test_self_check_comes_first_and_both_groups_are_named(self):
+        self.review("impl", "fixing", self.row("I-1", "P1", "修复 abc"), self.row("I2-1", "P2", "修复 abc"))
+        act, why, _ = self.step()
+        self.assertEqual(act, "/implement-cr CR-001")
+        self.assertIn("1 条 (I2-1)", why)
+        self.assertIn("1 条 (I-1)", why)
+
+    def test_what_counts_as_rechecked(self):
+        fix, test_fix = "修复 abc", "修复 abc (仅测试)"
+        cases = [
+            ("P1", fix, "已核 2026-12-21", True),
+            ("P1", fix, "自核 abc: a.go:3 got 1", False),
+            ("P0", fix, "自核 abc: a.go:3 got 1", False),
+            ("P1", fix, "未修复: 还缺一例", False),
+            ("P1", fix, "未修复: 还缺一例 -> 二修 def", True),
+            ("P1", test_fix, "自核 abc", False),
+            ("P1", test_fix, "自核 abc: a.go:3 got 1 want 2", True),
+            ("P2", fix, "自核 abc", True),
+        ]
+        for level, disp, recheck, done in cases:
+            with self.subTest(level=level, disp=disp, recheck=recheck):
+                self.review("impl", "fixing", self.row("I-1", level, disp, recheck))
+                self.assertEqual("状态置 fixed" in self.step()[1], done)
+
+    def test_columns_follow_the_header(self):
+        head = "| 编号 | 级别 | 车道 | 发现摘要 | 处置 | 复核 |\n|---|---|---|---|---|---|\n"
+        self.review("impl", "fixing", ("I-1", "P1", "E", "a \\| b | c", "待修", ""), head=head)
+        self.assertIn("1 条未处置发现 (I-1)", self.step()[1])
+        self.review("impl", "fixing", ("I-1", "P1", "E", "a | b", "修复 abc", ""), head=head)
+        self.assertEqual(self.step()[0], "/review-cr CR-001 impl")
+
+    def test_stray_pipe_before_the_recheck_column(self):
+        line = "| I-1 | P1 | E | a.go:1 | 发现 | 改 | %s || %s |\n"
+        self.review("impl", "fixing", head=REVIEW_HEAD + line % ("修复 abc", "已核 2026-12-21"))
+        self.assertIn("状态置 fixed", self.step()[1])
+        self.review("impl", "fixing", head=REVIEW_HEAD + line % ("待修", "未修复: x"))
+        self.assertIn("1 条未处置发现", self.step()[1])
+
+    def test_strict_tests_need_a_red_record_before_impl_review(self):
+        ok = "- **T1** [严] (AC-1): x. 红: a.go:3: got 1 want 2\n"
+        self.assertEqual(self.step()[0], "/review-cr CR-001 impl")
+        cases = [
+            ("- **T2** [严] (AC-2): x. 红:\n", "T2"),
+            ("- **T2** [严] (AC-2): x. 红: FAIL\n", "T2"),
+            ("- **T2** [严] (AC-2): x. 红: 原始红未留存 (同段落地); 复核变异 a.go:3 红\n", "T2"),
+            ("- **T2** [严] (AC-2): x\n", "T2"),
+            ("- **T2** (AC-2): 漏标档位. 红:\n", "T2"),
+            ("- **T2** [严] (AC-2): x,\n  续行. 红: 变异 a.go:9 去掉 min -> a_test.go:3 got 1\n", None),
+            ("- **T2** [轻] (AC-2): x\n", None),
+            ("- **T2** [严] (AC-2): x. 红: 纯回归 (TestA, 断言不改)\n- T2 见上\n", None),
+        ]
+        for text, missing in cases:
+            with self.subTest(text=text):
+                self.spec(ok + text)
+                act, why, cur = self.step()
+                if missing:
+                    self.assertEqual((act, cur), ("/implement-cr CR-001", "实施"))
+                    self.assertIn("1 条 (%s)" % missing, why)
+                else:
+                    self.assertEqual((act, cur), ("/review-cr CR-001 impl", "impl审"))
+
+    def test_red_record_is_not_asked_of_old_specs_or_open_reviews(self):
+        self.spec("- **T1** (AC-1): x. 红:\n")
+        act, why, _ = self.step()
+        self.assertEqual(act, "/review-cr CR-001 impl")
+        self.assertIn("未查红记录", why)
+        self.spec("- **T1** [严] (AC-1): x. 红:\n")
+        self.review("impl", "fixing", self.row("I-1", "P1", "修复 abc"))
+        self.assertEqual(self.step()[::2], ("/review-cr CR-001 impl", "impl审"))
+
+    def test_steps_come_before_red_records(self):
+        self.spec("- **T1** [严] (AC-1): x. 红:\n", done="待办")
+        self.assertIn("1/1 步待办", self.step()[1])
+
+
 class Personal(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()

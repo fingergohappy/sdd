@@ -52,9 +52,11 @@ REQ 第 10 节的开放问题必须在 implemented 前清空, 而自动推进期
 | status 给的下一步 | 自动模式怎么做 |
 |---|---|
 | `/review-cr CR-NNN docs\|spec\|impl` | **并行外包**, 见下一节 |
-| `/review-cr CR-NNN <stage>` (复核模式) | **发回原窗口**, 谁报的谁复核, 照 review-cr SKILL 第 6 步 |
+| `/review-cr CR-NNN <stage>` (复核模式) | **发回原窗口**, 谁报的谁复核, 只发 review-cr SKILL 第 6 步列的那些 |
 | `/spec CR-NNN` | 自己写 (串行: spec 是一份连贯文档, 拆开写会互相矛盾) |
 | `/implement-cr CR-NNN` (处理发现) | 自己做, 逐条处置 |
+| `/implement-cr CR-NNN` (自核 / 复核列都填了) | 自己做, 照 implement-cr 段 R 的两路复核 |
+| `/implement-cr CR-NNN` (补红记录) | 自己做, 只补 spec §5 [严] 档缺的 "红:" |
 | `/implement-cr CR-NNN` (分步实施) | 自己做, TDD, 整段做完提交一次 |
 | `/implement-cr CR-NNN` (落实) | **停** -- 到终点了, 出 OQ 清单 |
 | `/review-cr CR-NNN distill` | **停** -- 它在落实之后, 而落实就是终点 |
@@ -76,7 +78,7 @@ REQ 第 10 节的开放问题必须在 implemented 前清空, 而自动推进期
 ## 轮次上限
 
 **一轮 = 审 -> 修 -> 复核 -> 修**: 派出去的窗口**全部**回来, 合并成一份 review, 照
-`/implement-cr` 逐条处置, 发回原窗口复核; 复核打回的**再修一次, 然后自己确认并置 `fixed`,
+`/implement-cr` 逐条处置, 该自核的自核, 其余发回原窗口复核; 复核打回的**再修一次, 然后自己确认并置 `fixed`,
 直接进下一阶段**.
 
 **复核只做一次**. 打回之后不要再发一轮窗口问 "这次修好了吗" -- 复核已经指明哪几条没修好,

@@ -519,15 +519,47 @@ def parse_cr_text(t, where=""):
             "baseline": [str(x) for x in as_list(m.get("baseline"))]}
 
 
-FINDING_ROW_RE = re.compile(r"^\|\s*([DSI]-\d+)\s*\|(.*)$", re.M)
+# 第二轮起的编号带轮次: I2-1. 一个 CR 内唯一即可, 不必接着第一轮续编
+FINDING_ROW_RE = re.compile(r"^\|\s*([DSI]\d*-\d+)\s*\|(.*)$")
+FINDING_HEAD_RE = re.compile(r"^\|\s*编号\s*\|")
+
+
+def _cells(line):
+    """表格一行拆成单元格. 首尾各只去一个 |, 空的末列才不会丢."""
+    s = line.strip()
+    s = s[1:] if s.startswith("|") else s
+    s = s[:-1] if s.endswith("|") else s
+    return [c.strip() for c in s.split("|")]
+
+
+def _finding(fid, cells, head):
+    """按表头列名取级别 / 处置 / 复核 (各 CR 的列数不一样). 处置与复核从右边数: 发现正文里
+    常有没转义的 |, 从左数会错位. 没有这一列的给 None."""
+    def col(name, from_right):
+        if name not in head:
+            return None
+        i = head.index(name) - (len(head) if from_right else 0)
+        return cells[i] if -len(cells) <= i < len(cells) else ""
+    disp, recheck = col("处置", True), col("复核", True)
+    if disp == "" and recheck and len(cells) > len(head):
+        # "修复 abc || 已核 ...": 填复核时多打了一个 |, 中间夹出空单元格
+        disp = next((c for c in reversed(cells[:head.index("处置") - len(head)]) if c), "")
+    if disp is None:   # 没有表头或表头没有处置列: 按模板的列序
+        disp = cells[6] if len(cells) > 6 else ""
+    return {"id": fid, "level": (col("级别", False) or "").strip("*"),
+            "disp": disp, "recheck": recheck}
 
 
 def parse_review(path):
     t = read(path)
-    rows = []
-    for m in FINDING_ROW_RE.finditer(t):
-        cells = [c.strip() for c in m.group(2).strip().strip("|").split("|")]
-        rows.append({"id": m.group(1), "cells": cells})
+    rows, head = [], []
+    for line in t.splitlines():
+        if FINDING_HEAD_RE.match(line):
+            head = _cells(line)
+            continue
+        m = FINDING_ROW_RE.match(line)
+        if m:
+            rows.append(_finding(m.group(1), _cells(line), head))
     m, legacy = doc_meta(t, path)
     return {"text": t, "status": m.get("status"), "verdict": m.get("verdict"),
             "stage": m.get("stage"), "rows": rows, "distill": m.get("distilled"), "legacy": legacy}
@@ -562,13 +594,39 @@ def lesson_ids_in_file(root):
 
 
 def review_findings_open(rv):
-    """处置列为空 / 待修 的发现. 列序: 级别 | 车道 | 位置 | 发现 | 最小修复 | 处置 | 复核"""
-    open_ = []
+    """处置列为空 / 待修 的发现."""
+    return [r["id"] for r in rv["rows"] if not r["disp"] or r["disp"] in ("待修", "-")]
+
+
+SELF_FIX_RE = re.compile(r"[(（]仅(测试|注释|文档)[)）]")
+SELF_EVIDENCE_RE = re.compile(r"^自核[^:：]*[:：]\s*\S")
+
+
+def recheck_pending(rv):
+    """已处置但复核没填完的发现, 分两类: (实施者自核, 发回原审查员).
+
+    自核: 全部 P2, 以及 impl 阶段处置标了 (仅测试) / (仅注释) / (仅文档) 的 P1 修复 -- docs / spec
+    阶段审的就是文档, 改文档等于改被审的东西, 标了也照样发回. 其余 (P0, 改了生产
+    逻辑的 P1, P0 / P1 的不采纳与接受风险) 发回; 这些填了 "自核" 不算数. (仅测试) 的自核要带
+    证据 (冒号后面那行失败断言), 没带的也算没填.
+    """
+    own, ext = [], []
+    open_ = set(review_findings_open(rv))
     for r in rv["rows"]:
-        disp = r["cells"][5] if len(r["cells"]) > 5 else ""
-        if not disp or disp in ("待修", "-"):
-            open_.append(r["id"])
-    return open_
+        if r["id"] in open_:
+            continue
+        tag = SELF_FIX_RE.search(r["disp"]) if r["disp"].startswith("修复") and rv["stage"] == "impl" else None
+        own_ok = r["level"] == "P2" or (r["level"] == "P1" and tag is not None)
+        rc = r["recheck"] or ""
+        if rc.startswith("自核"):
+            done = own_ok and (not (tag and tag.group(1) == "测试") or SELF_EVIDENCE_RE.match(rc))
+        else:
+            done = bool(rc) and not (rc.startswith("未修复") and "二修" not in rc)
+            if rc.startswith("未修复"):
+                own_ok = False   # 发回去核过又被打回的, 不能改走自核
+        if not done:
+            (own if own_ok else ext).append(r["id"])
+    return own, ext
 
 
 def spec_steps(path):
@@ -586,6 +644,37 @@ def spec_steps(path):
                 pending += 1
     return total, pending
 
+
+SPEC_TEST_RE = re.compile(r"^\s*(?:[-*]\s+|\|\s*)\**(T\d+\w*)\**\s*\|?\s*(?:\[(严|轻)\])?")
+RED_EMPTY = ("", "-", "无", "待补", "FAIL")
+
+
+def spec_tests(path):
+    """§5 的 T: {"tagged": 标了 [严] / [轻] 的条数, "no_red": 缺红记录的 [严] 档编号}.
+
+    一条都没标的是分档之前写的 spec, 不查红记录. 标了一部分的, 没标的按 [严] 算 -- 漏标不该
+    成为跳过的办法. 同一编号只认第一次出现 (后面的是引用).
+    """
+    sec = re.search(r"^## 5\..*?(?=^## |\Z)", read(path), re.M | re.S)
+    tests, cur = {}, None
+    for line in re.sub(r"<!--.*?-->", "", sec.group(0) if sec else "", flags=re.S).splitlines():
+        m = SPEC_TEST_RE.match(line)
+        if m:
+            cur = None if m.group(1) in tests else m.group(1)
+            if cur:
+                tests[cur] = [m.group(2), line]
+        elif line.startswith("#"):
+            cur = None
+        elif cur:
+            tests[cur][1] += " " + line.strip()
+    tagged = sum(1 for tier, _ in tests.values() if tier)
+    no_red = []
+    for tid, (tier, body) in tests.items():
+        m = re.search(r"红[:：](.*)", body)
+        red = m.group(1).strip(" |*`") if m else ""
+        if tagged and tier != "轻" and (red in RED_EMPTY or "未留存" in red):
+            no_red.append(tid)
+    return {"tagged": tagged, "no_red": no_red}
 
 
 # ---------- 条目原文与指纹 ----------
@@ -1626,7 +1715,7 @@ def cr_state(root, cr):
     """收集一个 CR 的全部状态, 供 status / index 用."""
     info = parse_cr(cr["path"])
     d = cr_dir(root, cr["id"])
-    st = {"cr": cr, "status": info["status"], "dir": d, "spec": None, "reviews": {},
+    st = {"cr": cr, "status": info["status"], "dir": d, "spec": None, "tests": None, "reviews": {},
           "parallel": None, "reviewers": [], "seeds": []}
     st["seeds"] = seed_files(root, cr)
     st["release_files"] = release_files(root, cr["id"])
@@ -1642,14 +1731,21 @@ def cr_state(root, cr):
         sp = os.path.join(d, "spec.md")
         if os.path.isfile(sp):
             st["spec"] = spec_steps(sp)
+            st["tests"] = spec_tests(sp)
         for stage in STAGES:
             rp = os.path.join(d, "reviews", STAGE_FILE[stage])
             if os.path.isfile(rp):
                 rv = parse_review(rp)
+                own, ext = recheck_pending(rv)
                 st["reviews"][stage] = {"status": rv["status"], "verdict": rv["verdict"],
                                         "open": review_findings_open(rv), "path": rp,
+                                        "own": own, "ext": ext, "found": bool(rv["rows"]),
                                         "distilled": distilled(rv["distill"])}
     return st
+
+
+def _ids(ids, limit=6):
+    return "%d 条 (%s%s)" % (len(ids), ", ".join(ids[:limit]), ", ..." if len(ids) > limit else "")
 
 
 def next_step(st):
@@ -1672,7 +1768,13 @@ def next_step(st):
             if r["open"]:
                 return "/implement-cr %s" % cid, "处理 %s review 的 %d 条未处置发现 (%s)" % (
                     stage, len(r["open"]), ", ".join(r["open"][:6]))
-            return "/review-cr %s %s" % (cid, stage), "%s review 的发现都已处置, 待复核后置 fixed" % stage
+            if r["own"]:
+                return "/implement-cr %s" % cid, "自核 %s review 的 %s%s" % (
+                    stage, _ids(r["own"]), "; 另有 %s 要发回原审查员复核" % _ids(r["ext"]) if r["ext"] else "")
+            if r["found"] and not r["ext"]:
+                return "/implement-cr %s" % cid, "%s review 的复核列都填了: 更新结论, 状态置 fixed" % stage
+            return "/review-cr %s %s" % (cid, stage), "%s review 的发现都已处置, 待复核后置 fixed%s" % (
+                stage, " (%s)" % _ids(r["ext"]) if r["ext"] else "")
     if "docs" not in rv:
         return "/review-cr %s docs" % cid, "CR 与 REQ delta 还没审过"
     if st["spec"] is None:
@@ -1685,7 +1787,11 @@ def next_step(st):
     if pending:
         return "/implement-cr %s" % cid, "实施: %d/%d 步待办 (整段做完提交一次, 落点列各行填同一个 hash)" % (pending, total)
     if "impl" not in rv:
-        return "/review-cr %s impl" % cid, "全部步骤已落地, 实现还没审过"
+        if st["tests"]["no_red"]:
+            return "/implement-cr %s" % cid, "补红记录: spec §5 的 [严] 档测试缺 \"红:\" (%s); 补齐才进 impl review" % (
+                _ids(st["tests"]["no_red"]))
+        return "/review-cr %s impl" % cid, "全部步骤已落地, 实现还没审过%s" % (
+            "" if st["tests"]["tagged"] else " (spec §5 没标 [严] / [轻], 未查红记录)")
     return "/implement-cr %s" % cid, "落实: 更新 REQ 正文与变更记录, CR 置 fixed, 重生成 INDEX"
 
 
@@ -1709,7 +1815,8 @@ def _gate_review(rv, stage):
     if r["open"]:
         return False, "%s [%s] %d 条未处置 (%s)" % (
             f, r["status"], len(r["open"]), ", ".join(r["open"][:4]))
-    return False, "%s [%s] 发现已处置, 待复核" % (f, r["status"])
+    todo = ["%s %s" % (name, _ids(ids, 4)) for name, ids in (("待自核", r["own"]), ("待复核", r["ext"])) if ids]
+    return False, "%s [%s] 发现已处置, %s" % (f, r["status"], ", ".join(todo) or ("待置 fixed" if r["found"] else "待复核"))
 
 
 def checklist(st):
@@ -1737,8 +1844,11 @@ def checklist(st):
         rows.append(("实施", False, "", "TDD 分步实施, 整段一个提交"))
     else:
         total, pending = st["spec"]
-        rows.append(("实施", pending == 0, "%d/%d 步已提交%s" % (
-            total - pending, total, ", %d 步待办" % pending if pending else ""), ""))
+        # impl review 已经开了的不回头拦: 缺的红记录由车道 E 报
+        no_red = [] if "impl" in rv else st["tests"]["no_red"]
+        rows.append(("实施", pending == 0 and not no_red, "%d/%d 步已提交%s%s" % (
+            total - pending, total, ", %d 步待办" % pending if pending else "",
+            ", 缺红记录 %s" % _ids(no_red, 4) if no_red and not pending else ""), ""))
 
     rows.append(("impl审",) + _gate_review(rv, "impl") + ("审代码",))
 
