@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 把 sdd / git 交付 skill 安装到项目或全局 agent 目录:
 #   默认 (项目级): 安装 9 个 sdd skill 到 <项目>/{.claude/skills, .agents/skills, .pi/skills}
-#   --git:         全局安装 3 个 git 交付 skill (sync-main / ship-pr / release-ops)
+#   --git:         全局安装 2 个 git 交付 skill (ship-pr / release-ops)
 #                  到本机已安装的 agent skills 目录 (~/.claude/skills, ~/.codex/skills,
 #                  ~/.gemini/config/skills, ~/.pi/agent/skills)
 #   --global-sdd:  全局安装 9 个 sdd skill 到指定目录 (例: ./install.sh --global-sdd ~/.pi/agent/skills)
@@ -21,7 +21,8 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SDD_SKILLS=(sdd draft req create-cr spec implement-cr review-cr auto-cr runbook)
-GIT_SKILLS=(sync-main ship-pr release-ops)
+GIT_SKILLS=(ship-pr release-ops)
+RETIRED_SKILLS=(sync-main)   # 已并入别的 skill; 安装时清掉指向本仓库的旧软链
 
 ACTION="project"
 MODE="link"
@@ -69,6 +70,11 @@ install_set() {
   fi
 
   mkdir -p "$target_dir"
+  for s in "${RETIRED_SKILLS[@]}"; do
+    if [[ "$(readlink "$target_dir/$s" 2>/dev/null)" = "$HERE/skills/$s" ]]; then
+      rm "$target_dir/$s"
+    fi
+  done
   for s in "${skills[@]}"; do
     local src="$HERE/skills/$s"
     local dst="$target_dir/$s"
