@@ -599,6 +599,7 @@ def review_findings_open(rv):
 
 
 SELF_FIX_RE = re.compile(r"[(（]仅(测试|注释|文档)[)）]")
+SECOND_FIX_OK_RE = re.compile(r"二修.*已核")
 SELF_EVIDENCE_RE = re.compile(r"^自核[^:：]*[:：]\s*\S")
 
 
@@ -621,7 +622,8 @@ def recheck_pending(rv):
         if rc.startswith("自核"):
             done = own_ok and (not (tag and tag.group(1) == "测试") or SELF_EVIDENCE_RE.match(rc))
         else:
-            done = bool(rc) and not (rc.startswith("未修复") and "二修" not in rc)
+            # 打回过的要等原审查员核过二修才算完: "未修复: ... -> 二修 <hash>; 已核 <日期> (二修)"
+            done = bool(rc) and not (rc.startswith("未修复") and not SECOND_FIX_OK_RE.search(rc))
             if rc.startswith("未修复"):
                 own_ok = False   # 发回去核过又被打回的, 不能改走自核
         if not done:
@@ -1402,7 +1404,7 @@ def cmd_new_seed(args):
         print("  团队模式: 放在收件箱 %s/ 下, 由上线负责人并入他本机的 release/<批次>/" % INBOX)
     print("  与上线产物并排放在 %s/ 下: 跑它的人和读发布说明的是同一个人, 而 work/ 在" % (batch if to_inbox else "release/" + batch))
     print("  提炼之后整个删掉 -- 这段 SQL 要活到它真的在每个环境跑过为止.")
-    print("  这里只放跑完即弃的那类. 参考数据进迁移, 环境配置进项目的 seed 脚本 (归宿四类见 conventions).")
+    print("  这里只放跑完即弃的那类. 参考数据进迁移, 环境配置进项目的 seed 脚本 (归宿四类见 references/release.md).")
 
 
 def cmd_new_review(args):

@@ -1,7 +1,7 @@
 ---
 name: create-cr
 description: >-
-  立一次工作单元 CR-NNN (docs/sdd/cr/) 并建好 work/CR-NNN-<slug>/ 工作目录: 已有 REQ 的业务改行为写变更 CR (按 FR-x / BR-y / AC-z 逐条 "现行 -> 变更后"), 全新业务写立项 CR (立项动机 / 交付范围 / 对现有系统的影响). 当用户说 "改 XX 的行为", "加一个功能 / 开关 / 配置", "做一个新业务 / 新功能 / 从零做个 XX", "立个 CR / 变更 / 需求变更", "把草稿变成变更" 时使用 -- 只要验收标准会变或要新做一个业务就走这里. 不写代码, 不改 REQ (落实时才改).
+  立一个变更或立项 CR-NNN 并建工作目录. 用户说 "改 XX 的行为", "加一个功能 / 开关 / 配置", "做一个新业务", "立个 CR / 需求变更", "把草稿变成变更" 时使用 -- 只要验收标准会变就走这里. 不写代码, 不改 REQ.
 ---
 
 # /create-cr: 立一次工作单元
@@ -45,7 +45,7 @@ CR 是一次带来 REQ 变化的工作单元: spec 与三次 review 都挂在它
    脚本分配编号, 按形态选模板, 把 `draft/<slug>/` 整个升格成工作目录 `work/CR-NNN-<slug>/`.
    frontmatter 的 `release:` (上线批次): 用户已经说了这个 CR 上哪一批 (或 PR 开到哪个分支) 就填上;
    没说就留空, 这里不追问 -- 第一次建上线文件时 (`/spec`, `new-seed`) 没有 release 字段先问用户.
-   一个 CR 只属于一个批次; 用户要一部分先上一部分后上, 就拆成两个 CR. 规则见 conventions "上线批次".
+   一个 CR 只属于一个批次; 用户要一部分先上一部分后上, 就拆成两个 CR. 规则见 `../sdd/references/release.md` "上线批次".
    有外部出处的, 接着把每份导出成 `work/CR-NNN-<slug>/source/<单号或名字>.md`: 头部写导出时间与出处最后更新时间,
    正文、状态、**全部评论** (带作者与时间)、引用的附件 / 子单列表照原文; 单子里贴的凭据换成占位值. 用能用的工单工具导
    (MCP / CLI); 导不了就请用户贴原文, 不要自己复述. CR 第 1 节 "出处" 填每份的链接与快照路径.
@@ -58,7 +58,7 @@ CR 是一次带来 REQ 变化的工作单元: spec 与三次 review 都挂在它
      中间态 / 在途与已上线行为).
    - 替代方案: 考虑过没采纳的, 带原因.
    - 落实一节留给 `/implement-cr`, 只填 spec 路径.
-   - **团队模式** (`docs/sdd/sdd.json`, 见 conventions "团队模式"): 新增条目号用 `sdd.py next-item <REQ> <种类>`
+   - **团队模式** (`docs/sdd/sdd.json`, 见 `../sdd/references/team-mode.md`): 新增条目号用 `sdd.py next-item <REQ> <种类>`
      取, 不手数最大号; 变更表与 `affects` 写好后跑 `sdd.py pin CR-x` 记条目原文指纹, 它列出挂了同样条目的
      在途 CR 时, 把这件事告诉用户 (谁的哪个 CR, 哪几条), 先对齐再往下.
    - 摘要一句话 (进 INDEX).
@@ -87,10 +87,10 @@ CR 是一次带来 REQ 变化的工作单元: spec 与三次 review 都挂在它
    `echo yes > <工作目录>/.parallel` (或 `no`); 并行时阵容一行一个写进 `<工作目录>/.reviewers`
    (`<工具>:<模型>:<思考等级>`, 只写工具名 = 该工具缺省; 第一行当主力, 跑测试的车道优先用它;
    要让本会话的 Claude 子代理也分车道就加一行 `claude-subagent:<模型>`, 如 `claude-subagent:opus`, 见
-   `../review-cr/SKILL.md` 的 "Claude 子代理当审查员"), 写前用 `crew-models.py check` 校验 crew 工具那几行
+   `../review-cr/references/parallel.md` 的 "Claude 子代理当审查员"), 写前用 `crew-models.py check` 校验 crew 工具那几行
    (`claude-subagent:` 行不校验). 阵容是**按车道轮流分**的, 一条车道一个审查员, 不是每条车道每个模型各审一遍. 选 "各用工具缺省" 就把 `tools --default` 列出的工具名一行一个写进去.
    `/review-cr` 每次读这两个文件, 不再问; 想改主意就改文件. 环境不满足**不要问**, 也不用写文件 --
-   `/review-cr` 读不到就按串行走, 那本来就是唯一可行的路. 怎么并行审见 `../review-cr/SKILL.md` 的 `## 并行审`.
+   `/review-cr` 读不到就按串行走, 那本来就是唯一可行的路. 怎么并行审见 `../review-cr/references/parallel.md`.
 9. **收尾**: 报文件路径、影响条目清单、出处 (几份, 快照路径; 或 "无外部出处")、并行还是串行 (并行附阵容), 下一步 `/review-cr CR-NNN docs`.
 
 ## 不做

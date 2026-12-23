@@ -1,7 +1,7 @@
 ---
 name: sdd
 description: >-
-  需求 (REQ) / 变更 (CR) / 实施 spec / review 工作流的共享底座与状态入口. 当用户问 "到哪一步了", "下一步做什么", "检查一下文档一致性 / 索引", "这个 CR 什么状态", 或提到 REQ-NNN / CR-NNN / docs/sdd 时使用; /draft /req /create-cr /spec /implement-cr /review-cr /auto-cr /runbook 这些命令的模板, 脚本与约定都在这里, 它们运行前也要读本文的约定部分.
+  REQ / CR / spec / review 工作流的共享底座与状态入口. 用户问 "到哪一步了", "下一步做什么", "检查文档一致性 / 索引", "这个 CR 什么状态", 或提到 REQ-NNN / CR-NNN / docs/sdd 时使用.
 ---
 
 # sdd: 需求 / 变更 / 实施 / review 的底座
@@ -12,7 +12,7 @@ description: >-
 |---|---|---|
 | 脚本 | `scripts/sdd.py` | 编号, 建文件, 状态与下一步, 校验, 索引 -- 确定性的活不让 AI 手做 |
 | 模板 | `assets/templates/*` | REQ / CR (变更 `cr.md`, 立项 `cr-new.md`) / spec / review / draft / lessons / seed SQL / 上线手册 (`runbook.md`, `log.md`), 注释里写着每节怎么写 |
-| 参考 | `references/` | `conventions.md` **全部约定 (唯一来源, 项目里不放副本)**; `writing-guide.md` 怎么写条目; `review-lanes.md` 三次 review 各查什么; `tdd.md` 实施循环; `openspec-borrowings.md` 借鉴与取舍 |
+| 参考 | `references/` | `conventions.md` **约定 (唯一来源, 项目里不放副本)**, 其中两块按需再读: `release.md` 上线产物 / 手工 SQL / 手册 / 密钥, `team-mode.md` 多人共用; `writing-guide.md` 怎么写条目; `review-lanes.md` 三次 review 各查什么; `tdd.md` 实施循环; `openspec-borrowings.md` 借鉴与取舍 |
 
 ## 直接调用 (`/sdd`)
 
@@ -35,7 +35,7 @@ spec §4 表里填没填提交 hash), 不是 agent 自述. 所以换个会话接
 
 ## 约定 (各命令共同遵守)
 
-完整版在 `references/conventions.md`. 最容易违反的几条:
+完整版在 `references/conventions.md` (加 `release.md`, `team-mode.md`). 最容易违反的几条:
 
 - **REQ 只写结论**. 每条 FR / BR / AC 都能拿去验收. 推导, 复现, file:line, 否决的方案不进
   REQ 正文 -- 它们在 CR 与 review 里, REQ 的变更记录只指过去 (写 "CR-005 I-3" 这样的编号).
@@ -55,10 +55,10 @@ spec §4 表里填没填提交 hash), 不是 agent 自述. 所以换个会话接
 - **在环境上做的事走 `/runbook`**. 某个环境 (测试环境、沙箱、生产) 这一批要做什么、按什么顺序, 写在
   `release/runbook/<环境>/<批次>/runbook.md` (手册, 干净可复用); 实际做了什么、输出、遇到的问题按时间
   追加进同目录 `log.md`. 执行要用的 SQL / 脚本 / 辅助库**复制**进同目录 `sql/` `scripts/` (头部写来源),
-  不引用目录外的文件. 上线产物里各环境那一行只指过去, 不复述. 见 conventions "上线手册: release/runbook/".
+  不引用目录外的文件. 上线产物里各环境那一行只指过去, 不复述. 见 `references/release.md` "上线手册".
 - **留给运营处理的单独放 `release/<批次>/ops/`**. 要运营 / 供应商商务 / 产品合规提供、确认、拍板或长期负责的
   清单 (一个主题一份, README 索引带状态), 不混进 CR 上线文件与环境手册; 手册里等运营的步骤只指过去.
-  见 conventions "留给运营处理的".
+  见 `references/release.md` "留给运营处理的".
 - **上线密钥只写进 `_secret/`**. 值只放 `docs/sdd/_secret/CR-NNN-<slug>.env` (由 `docs/sdd/.gitignore`
   排除, `sdd.py init` 补), release 文件 / seed SQL / spec / review 只写变量名和 "值见 `_secret/...`";
   从生产读回来的值也一样. 兼作标识的 key (如 Fireblocks API user 的 UUID) 也算密钥.
@@ -66,7 +66,7 @@ spec §4 表里填没填提交 hash), 不是 agent 自述. 所以换个会话接
   pre-commit hook); 上线做完也别删 `_secret/` 里的文件, 它们是比对来源.
 - **多人共用 sdd 仓库走团队模式** (`docs/sdd/sdd.json`): 编号带名字 (`CR-bob-001`, `AC-bob-3`), 新增条目号用
   `sdd.py next-item` 取; 变更表写好后 `pin`, 落实前 `check --strict`; 成员的上线文件进 `release-inbox/`,
-  上线负责人 `release-import` 并入本机. 见 conventions "团队模式".
+  上线负责人 `release-import` 并入本机. 见 `references/team-mode.md`.
 - **跨文档引用不写工作目录的路径**. 引用 review 写 `CR-NNN D-2` -- `work/` 提炼后整个删掉, 路径会失效.
 - **review 是软闸门**. 下一阶段发现上一阶段 review 缺失或未 fixed 时, 停下来说明; 只有
   用户明确说 "跳过" 才继续.

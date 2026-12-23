@@ -1,7 +1,7 @@
 ---
 name: runbook
 description: >-
-  按环境、按批次写上线手册并执行, 执行中记录问题: pre 读 docs/sdd/release/<批次>/ 的全部上线文件 (CR / 工单的上线操作, 手工 SQL, go-live 核查, seed, 一次性程序, 开关, 管理端动作, mock 变更) 与该环境已有的 log.md, 写出 release/runbook/<环境>/<批次>/runbook.md, 并把要用的 SQL 与脚本复制进同目录填好该环境参数; run 从第一个未完成步骤逐步执行, 写操作先问, 每步记进 log.md, 遇到问题先分环境问题还是代码问题; auto 先 pre 再 run. 当用户说 "/runbook", "写 runbook / 上线手册", "在 ibnk-test / 沙箱 / 生产 上跑 / 补 / 上线 / 演练", "补跑回填 / 一次性程序", "记进手册", "这是环境问题吗" 时使用. 环境名取项目里的名字 (release/runbook/ 下已有目录与用户给的名字), 不写死. 不改项目代码.
+  按环境、按批次写上线手册 (pre), 逐步执行并记 log (run), 或先写再跑 (auto). 用户说 "写 runbook / 上线手册", "在测试环境 / 沙箱 / 生产上跑 / 补 / 演练", "补跑回填 / 一次性程序", "记进手册", "这是环境问题吗" 时使用. 不改项目代码.
 ---
 
 # /runbook: 按环境、按批次的上线手册
@@ -32,7 +32,7 @@ docs/sdd/release/runbook/<环境>/<批次>/
   (手册还不存在就走 auto: 先 pre, 给用户过目, 再 run); "补跑回填 / 一次性程序", "记进手册",
   "这是环境问题吗" 见后面 "单点请求".
 
-开工前: 定位 `../sdd/scripts/sdd.py`, 读约定 `../sdd/references/conventions.md` 的 "上线手册: release/runbook/"
+开工前: 定位 `../sdd/scripts/sdd.py`, 读约定 `../sdd/references/release.md` 的 "上线手册: release/runbook/"
 一节; 模板在 `../sdd/assets/templates/runbook.md` 与 `log.md`.
 
 ## 硬规则: 环境目录自包含, 不引用
@@ -93,7 +93,7 @@ docs/sdd/release/runbook/<环境>/<批次>/
    参数拿不准的写 `<待定: 谁给 / 怎么查>`, 列进给用户的问题里, 不猜.
    **要运营 / 供应商商务 / 产品合规提供或拍板的** (负责人与权限、收件人、开放清单、费率与阈值取值、门户里才有的
    key / IP 登记 / 预充值、后台审批): 不写进手册正文, 收进 `release/<批次>/ops/<主题>.md` (没有就建, 并在
-   `ops/README.md` 登记, 状态 "待发"), 手册那一步状态写 `等运营 (见 ops/<主题>.md 第 N 项)`. 见 sdd conventions
+   `ops/README.md` 登记, 状态 "待发"), 手册那一步状态写 `等运营 (见 ops/<主题>.md 第 N 项)`. 见 `../sdd/references/release.md`
    "留给运营处理的".
 9. **重跑 pre 是增补**: 新步骤插进合适位置 (编号不重排, 用 `3a`; log.md 按编号引用), 改状态, 已完成的
    步骤不删; 比对副本原件 (见上).

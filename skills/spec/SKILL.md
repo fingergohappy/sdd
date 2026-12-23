@@ -1,7 +1,7 @@
 ---
 name: spec
 description: >-
-  为一个变更 CR-NNN 写实施 spec (docs/sdd/work/CR-NNN-<slug>/spec.md): 先只读侦察把现状核实成带 file:line 的事实, 再据此写改动总览, 数据与迁移, 分步实施顺序 (每步独立可合并可回退), 测试计划 (对应每条 AC), 风险与回退, 明确不做, 上线检查单. 当用户说 "写 spec / 实施方案 / 技术方案 / 改造计划", "这个怎么改", "列个步骤 / 拆一下任务", "先看看要动哪些地方", 或 sdd status 的下一步指向写 spec 时使用. 只读代码, 不写代码 -- 实施是 /implement-cr 的事.
+  为 CR-NNN 写实施 spec: 先只读侦察核实现状 (file:line), 再写改动, 迁移, 分步, 测试, 回退. 用户说 "写 spec / 实施方案 / 技术方案", "这个怎么改", "拆一下步骤", 或 sdd status 下一步指向 spec 时使用. 不写代码.
 ---
 
 # /spec: 写实施 spec
@@ -16,7 +16,7 @@ spec 回答 "改哪里, 按什么顺序改, 怎么测, 怎么上线". 它不重�
 
 ## 步骤
 
-1. **定位与状态**. 找到 `../sdd/scripts/sdd.py`, 读约定 `../sdd/references/conventions.md`.
+1. **定位与状态**. 找到 `../sdd/scripts/sdd.py`, 读约定 `../sdd/references/conventions.md` 与 `../sdd/references/release.md`.
    `sdd.py status CR-NNN` 确认: CR 存在, `01-docs` review 已 fixed (没审过就先 `/review-cr CR-NNN docs`,
    软闸门, 用户明说跳过才继续), spec 还不存在 (已存在就是要改它, 见下面 "已有 spec 时").
    没给 CR 编号: 会话里提过就用那个, 只有一个未 fixed 的 CR 就用它, 否则列出来问.
@@ -59,7 +59,7 @@ spec 回答 "改哪里, 按什么顺序改, 怎么测, 怎么上线". 它不重�
      代码依赖的参考数据 -> 迁移目录 (与建表同批, `ON CONFLICT DO NOTHING`); 环境相关的配置 ->
      项目里入库的幂等 seed 脚本 (没有这个目录就在 §2 里新建一个); 开发夹具 -> fixture;
      只有跑完即弃的一次性回填才落 `release/<批次>/CR-NNN-<slug>.seed.sql` (`sdd.py new-seed CR-NNN`).
-     四类判据见 `../sdd/references/conventions.md` "手工 SQL: 先判归宿, 再决定放哪" --
+     四类判据见 `../sdd/references/release.md` "手工 SQL: 先判归宿, 再决定放哪" --
      work/ 会在提炼后删掉, 把新环境还要用的 SQL 放进去是最常见的那个错.
    - **§4 分步**: 每步的约束是 **合并后系统仍然正确** -- 迁移先行且零行为变化, 开关默认关时全路径
      等价, 切流单独一步. 落点列全填 `待办`, 由 `/implement-cr` 填提交 hash. 保持四列表头,

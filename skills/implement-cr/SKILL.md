@@ -1,7 +1,7 @@
 ---
 name: implement-cr
 description: >-
-  实施一个变更 CR-NNN 的 "下一件事": 处理 review 发现, 按已审过的 spec 用 TDD (red -> green) 分步实现 (整段做完跑一次回归, 提交一次), 最后落实 -- 更新 REQ 到新结论, CR 置 fixed. 当用户说 "实施 / 开始做 / 继续做 / 接着做 CR-NNN", "按 spec 写代码", "处理 review 的发现", "落实 / 收尾这个变更" 时使用. 七个命令里唯一会改项目代码的; 写 spec 是 /spec, 三次 review 是软闸门, 缺了要停下来问.
+  做 CR-NNN 的下一件事: 处理 review 发现, 按已审的 spec 用 TDD 实现, 或落实 REQ. 用户说 "实施 / 开始做 / 接着做 CR-NNN", "按 spec 写代码", "处理 review 的发现", "落实 / 收尾这个变更" 时使用. 会改项目代码.
 ---
 
 # /implement-cr: 做下一件事
@@ -68,7 +68,7 @@ description: >-
 
 前提: `02-spec` review 状态 fixed. 否则停 (软闸门).
 
-开工前读 `docs/sdd/lessons.md` (有的话): 这个仓库真犯过的错, 按车道排; 本次改动涉及的车道里次数 >= 2 的
+开工前读 `../sdd/references/release.md` (这一段要记上线事实, 可能要建手工 SQL), 再读 `docs/sdd/lessons.md` (有的话): 这个仓库真犯过的错, 按车道排; 本次改动涉及的车道里次数 >= 2 的
 条目, 写代码时当作自检项 -- review 阶段一定会拿它们对照.
 
 按 spec §4 的顺序实施. **步是顺序单元, 不是提交单元: 整段 B 做完提交一次**, 落点列各行填同一个
