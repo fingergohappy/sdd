@@ -89,7 +89,7 @@ install_set() {
       if [[ -e "$dst" && ! -L "$dst" ]]; then
         rm -rf "$dst"
       fi
-      ln -sfnT "$src" "$dst"
+      ln -sfn "$src" "$dst"
     fi
   done
   echo "已安装 ($MODE): $target_dir/{${skills[*]// /,}}"
