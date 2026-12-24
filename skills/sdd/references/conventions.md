@@ -168,7 +168,7 @@ review 是软闸门: 跳过某次 review 直接往下走需要人明确说 "跳�
 `<工具>:<模型>:<思考等级>`, 或 `claude-subagent:<模型>` 表示由本会话的 Claude 子代理担任; 阵容按车道轮流分,
 一条车道一个审查员), `sdd.py status` 会显示; 三次 review 都读它们, 不重问 -- 三次 review
 横跨好几天好几个会话, 每次问就是每次打断. 阵容里的模型每次起窗口前现查, 失效的自动替补并记进 review.
-环境不支持 (没 tmux, 或 agent-crew 的 `crew-models.py tools --default` 一个工具都列不出) 就不问也不写,
+环境不支持 (Axon 没在跑, 或 agent-crew 的 `crew-models.py tools --default` 一个工具都列不出) 就不问也不写,
 读不到即串行. 有哪些工具、默认用哪几个由 agent-crew 决定 (`scripts/tools/` 下一个工具一个适配文件,
 默认工具在 `~/.config/agent-crew/config.json`), 这里不写死.
 `/draft` `/req` `/create-cr` `/spec` `/implement-cr` 都是串行的活: spec 是一份连贯文档, 拆开写

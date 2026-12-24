@@ -13,7 +13,7 @@
 | `spec` | 写实施 spec: 侦察 (file:line) -> 改动总览 / 分步 / 测试 / 上线 | `work/CR-NNN-*/spec.md` | 否 |
 | `implement-cr` | 做下一件事: 处理发现 / TDD 分步实施 / 落实 REQ | 提交, REQ 更新 | **是** |
 | `review-cr` | 三次 review: docs / spec / impl, 及复核; `distill` 模式把教训提炼进错题本并清理工作目录 | `reviews/0N-<stage>.md`, `lessons.md` | 否 |
-| `auto-cr` | 无人值守推进一个已立的 CR 到落实前: review 派给 tmux 里的 crew 工具 (codex / pi / zcode / agy 等) 或子代理并行审, 业务歧义记成 OQ 往下走 | 提交, reviews, REQ 第 10 节的 OQ | **是** |
+| `auto-cr` | 无人值守推进一个已立的 CR 到落实前: review 派给 Axon 窗口里的 crew 工具 (codex / pi / agy 等) 或子代理并行审, 业务歧义记成 OQ 往下走 | 提交, reviews, REQ 第 10 节的 OQ | **是** |
 | `runbook` | 按环境、按批次写上线手册并执行: `pre` 收集上线文件写手册, `run` 逐步执行并记录, `auto` 先 pre 再 run | `release/runbook/<环境>/<批次>/{runbook.md, log.md, sql/, scripts/}` | 否 (会动环境, 写操作先问) |
 
 ## Git 交付 (全局级安装)
@@ -122,13 +122,13 @@ sdd/
 ├── skills/spec/SKILL.md
 ├── skills/implement-cr/SKILL.md
 ├── skills/review-cr/SKILL.md          references/ 里是并行审与提炼, 用到才读
-├── skills/auto-cr/SKILL.md            无人值守编排 (tmux-dispatch + agent-crew / claude-subagent)
+├── skills/auto-cr/SKILL.md            无人值守编排 (axon-dispatch + agent-crew / claude-subagent)
 ├── skills/runbook/SKILL.md            按环境、按批次的上线手册与执行记录
 ├── skills/ship-pr/SKILL.md            同步、推送、按模板开 PR 并可选合并
 └── skills/release-ops/SKILL.md        发版运维清单汇总与 diff 反向核对
 ```
 
-`auto-cr` 的并行 review 依赖 [agent-tmux](../agent-tmux) (`tmux-dispatch` 送 brief, `agent-crew` 起窗口)
-与 agent-crew 的默认工具 (`crew-models.py tools --default`) 至少一个在 PATH 上 (也可配置 `claude-subagent`). 缺任何一样它降级成串行自审, 流程照走, 不会中止.
+`auto-cr` 的并行 review 依赖 [axon](../axon) 的守护进程与 skill (`axon-dispatch` 送 brief, `agent-crew` 起窗口), 配了 `allowed_workspaces` 的节点上仓库要在其中某个目录之下 (缺省为空, 不限制),
+并且 agent-crew 的默认工具 (`crew-models.py tools --default`) 至少有一个能起窗口 (也可配置 `claude-subagent`). 缺任何一样它降级成串行自审, 流程照走, 不会中止.
 
 从 OpenSpec 借了什么、没借什么: `skills/sdd/references/openspec-borrowings.md`.

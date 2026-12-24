@@ -21,8 +21,8 @@ REQ 第 10 节的开放问题必须在 implemented 前清空, 而自动推进期
 
 1. `sdd.py status CR-NNN` 能查到这个 CR, 且状态不是 `fixed` / `rejected`.
 2. 工作树干净 (`git status --porcelain` 为空) -- 自动推进会连续提交, 混着别人的改动没法回退.
-3. 并行 review 要在 tmux 里跑 (`$TMUX` 非空) 且 agent-crew 的 `crew-models.py tools --default` 至少列出一个工具
-   (默认工具里在 PATH 上的).
+3. 并行 review 要 Axon 在跑 (`axon service status` 成功) 且 agent-crew 的 `crew-models.py tools --default` 至少列出一个工具
+   (默认工具里能起窗口的).
    不满足就降级成串行自审, 在开场白里说明, **不要**因此中止.
    用户给了 `--serial` 也走串行.
 4. **团队模式** (`docs/sdd/sdd.json` 存在, 见 `../sdd/references/team-mode.md`): `sdd.py whoami` 要显示自己的名字
@@ -67,7 +67,7 @@ REQ 第 10 节的开放问题必须在 implemented 前清空, 而自动推进期
 ## 并行 review
 
 照 `../review-cr/references/parallel.md` 做, 五步一模一样: 定窗口数 (车道表) / 起窗口 /
-用 `tmux-dispatch` 派 brief / 全部 `DONE:` 才收 / 合并成 `reviews/0N-<stage>.md`.
+用 `axon-dispatch` 派 brief / 全部 `DONE:` 才收 / 合并成 `reviews/0N-<stage>.md`.
 
 自动模式只差一条: **不问用户要不要并行**. 前提第 3 条满足就直接并行, 不满足降级串行自审并在
 开场白说明, `--serial` 同样走串行. 那节里 "问一次就够" 的那段对无人值守不适用 -- 没人可问.

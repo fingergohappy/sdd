@@ -25,11 +25,11 @@
 不是每条车道让每个模型都审一遍. 阵容两条、车道六条, 就是 3 + 3 个审查员, 不是 6 + 6.
 
 **Claude 子代理当审查员**: `.reviewers` 里可以写 `claude-subagent:<模型>` (如 `claude-subagent:opus`), 意思是这一份
-阵容由本会话用 Agent 工具起的全新上下文子代理担任 (`model` 传 `<模型>`), 不起 tmux 窗口. 它和 crew 工具的行
+阵容由本会话用 Agent 工具起的全新上下文子代理担任 (`model` 传 `<模型>`), 不起 Axon 窗口. 它和 crew 工具的行
 一起按文件顺序参加轮流分车道. 和窗口审查员的差别只有三处:
 - `crew-models.py check` / `assign` 不认这一行: 跑 `assign` 前先把 `claude-subagent:` 行滤掉, 再按文件顺序把它插回
   轮流序列 (它不会失效, 不需要现查与替补).
-- 派发不走 `tmux-dispatch`: brief 内容照第 3 步一字不少 (输出路径、编号前缀、只读边界都要写), 用 Agent 工具发,
+- 派发不走 `axon-dispatch`: brief 内容照第 3 步一字不少 (输出路径、编号前缀、只读边界都要写), 用 Agent 工具发,
   一条车道一个子代理, 同一条消息里并发发出. 子代理返回即算 `DONE:`, 它的结果要写进第 3 步规定的那个文件
   (子代理自己写, 或由你照返回内容原样落盘).
 - 复核发回原子代理 (SendMessage 给同一个 agent), 不新起. 要改工作树的车道 (impl 阶段车道 E 的变异验证)
@@ -51,13 +51,11 @@
 S=<agent-crew skill 的绝对路径>/scripts/crew-models.py
 # 阵容现查一遍再分: 失效的 (模型没了 / 思考等级不支持 / 工具不在) 剔掉并打 "# dropped" 行, 其余轮流
 $S assign <窗口数> - < <工作目录>/.reviewers
-tmux has-session -t agents 2>/dev/null || tmux new-session -d -s agents
-# 一个车道一个窗口, 窗口名带工具与车道号, 便于 tmux list-windows 一眼看出谁在审什么
-tmux new-window -d -t agents -n <工具>-CR-NNN-<stage>-A "cd <repo 绝对路径> && exec $($S launch <pick>)"
-tmux list-panes -t agents:<工具>-CR-NNN-<stage>-A -F '#{pane_id}'
+# 一个车道一个窗口, 窗口名带工具与车道号, 便于 axon tree 一眼看出谁在审什么. KEY 是后面派发、复核、收摊用的地址
+KEY=$(axon new --session agents --window <工具>-CR-NNN-<stage>-A --cwd <repo 绝对路径> --cmd "$($S launch <pick>)")
 ```
 
-模型由 `.reviewers` 决定, 启动、核对底栏、自动替补都照 `agent-crew` 的 "Models" 一节, 不手拼参数.
+模型由 `.reviewers` 决定, 启动、核对底栏、自动替补都照 `agent-crew` 第 1、2 节, 不手拼参数.
 用户在当次对话里点名换模型, 照办并改写 `.reviewers`, 从下一次起窗口生效.
 
 **模型分配**: 按 `assign` 输出的顺序 (插回 `claude-subagent:` 行之后) 给车道, 一条车道一个, 先排要跑代码 / 跑测试的车道 (docs A, spec A, impl A / B / E),
@@ -71,7 +69,8 @@ tmux list-panes -t agents:<工具>-CR-NNN-<stage>-A -F '#{pane_id}'
 `git show <commit>:<path>` 的提交内容". 不这样切, 别的车道会读到瞬时变异态并据此报出假发现 --
 这不是假设, 是实际发生过的. 几个车道都要跑测试时, 给做变异的那个开一个自己的 `git worktree`.
 
-**3. 派发**: 用 `tmux-dispatch` skill 送 brief, 一个窗口一份, 不要自己 `send-keys`. 每份 brief 必须自带:
+**3. 派发**: 用 `axon-dispatch` skill 送 brief, 一个窗口一份, 窗口起好就派, 不用等它就绪. brief 文档一律放主检出的
+`docs/tmux-channel/` (放 worktree 里会跟着 worktree 一起删掉), 正文小节用 `###`. 每份 brief 必须自带:
 
 - 审什么: CR / REQ / spec 的**绝对路径**, impl 阶段另给基点 commit 与 `git diff` 范围 (车道 E 的变异只打这个范围里的行)
 - 审哪个车道: 车道名 + review-lanes.md 里那一行原文 (对方读不到你的上下文), 并写明
@@ -89,7 +88,7 @@ tmux list-panes -t agents:<工具>-CR-NNN-<stage>-A -F '#{pane_id}'
 - 完成线: 本车道结论 + 发现表填完, 每条发现带 file:line 或条目号与最小修复
 
 **4. 收**: **所有**窗口都 `DONE:` 之后再合并. 少任何一个都不要开始合 -- 一个窗口没产出不等于
-它没发现问题, 等于它没跑成. 缺谁就看那个窗口的 pane, 报出来, 别拿部分结果当全份.
+它没发现问题, 等于它没跑成. 缺谁就 `axon peek` 那个窗口, 报出来, 别拿部分结果当全份.
 
 **5. 先核实, 再合并**成 `reviews/0N-<stage>.md` (这才是 sdd.py 认的文件名):
 
@@ -115,11 +114,12 @@ tmux list-panes -t agents:<工具>-CR-NNN-<stage>-A -F '#{pane_id}'
 - 结论冲突 -> 保留最严的, 在发现栏注明分歧 (照 `../SKILL.md` 第 4 步)
 - 整体 verdict 取所有车道里最严的: 一个 BLOCK 就是 BLOCK
 - 合并完删掉 `0N-<stage>-<车道>.md` 中间文件. **窗口先留着, 别 kill** -- 这些发现要由报出它们的
-  那个 agent 来复核 (见 `../SKILL.md` 第 6 步), 现在关掉就等于把上下文扔了. 记下每个窗口审的车道与 pane id.
+  那个 agent 来复核 (见 `../SKILL.md` 第 6 步), 现在关掉就等于把上下文扔了. 记下每个窗口审的车道与 pane key.
 
 ## 并行复核
 
-发回原来那些窗口, 一个车道一份, 用 `tmux-dispatch` 送 (子代理用 SendMessage). 报出发现的 agent 知道自己当初看的是
+发回原来那些窗口, 一个车道一份: 用 `axon channel append` 把复核 brief 追加进它原来那份文档, 再 `axon dispatch` 同一份
+(做法见 `axon-dispatch` 的 "When the reply arrives"; 子代理用 SendMessage). 报出发现的 agent 知道自己当初看的是
 哪一行、为什么算问题, 换个人得重新读一遍代码才有同样的判断.
 
 每份复核 brief 带这几样:

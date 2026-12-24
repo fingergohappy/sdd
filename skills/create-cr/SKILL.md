@@ -75,7 +75,7 @@ CR 是一次带来 REQ 变化的工作单元: spec 与三次 review 都挂在它
    - 摘要一句话 (进 INDEX).
 7. **校验**: `sdd.py validate` (引用了 REQ 里不存在的条目会警告 -- 新增条目在表里标 "(新增" 即可),
    `sdd.py index`.
-8. **定 review 策略与阵容** (只问这一次, 三次 review 都沿用). 探测环境: `$TMUX` 非空, 且 agent-crew skill 目录下的
+8. **定 review 策略与阵容** (只问这一次, 三次 review 都沿用). 探测环境: `axon service status` 成功, 且 agent-crew skill 目录下的
    `scripts/crew-models.py tools --default` 至少列出一个工具. 两个都满足才问. 先跑 agent-crew skill 目录下的 `scripts/crew-models.py catalog`
    (现查每个工具此刻能跑的模型与思考等级), 再一次问完:
 
