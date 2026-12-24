@@ -70,7 +70,7 @@ KEY=$(axon new --session agents --window <工具>-CR-NNN-<stage>-A --cwd <repo �
 这不是假设, 是实际发生过的. 几个车道都要跑测试时, 给做变异的那个开一个自己的 `git worktree`.
 
 **3. 派发**: 用 `axon-dispatch` skill 送 brief, 一个窗口一份, 窗口起好就派, 不用等它就绪. brief 文档一律放主检出的
-`docs/tmux-channel/` (放 worktree 里会跟着 worktree 一起删掉), 正文小节用 `###`. 每份 brief 必须自带:
+`docs/axon-channel/` (放 worktree 里会跟着 worktree 一起删掉), 正文小节用 `###`. 每份 brief 必须自带:
 
 - 审什么: CR / REQ / spec 的**绝对路径**, impl 阶段另给基点 commit 与 `git diff` 范围 (车道 E 的变异只打这个范围里的行)
 - 审哪个车道: 车道名 + review-lanes.md 里那一行原文 (对方读不到你的上下文), 并写明
